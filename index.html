@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Go Chat Server</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #111827;
+        color: #f3f4f6;
+      }
+
+      .container {
+        max-width: 800px;
+        margin: 40px auto;
+        background: #1f2937;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+      }
+
+      .header {
+        padding: 16px 20px;
+        background: #111827;
+        border-bottom: 1px solid #374151;
+        font-weight: bold;
+      }
+
+      .messages {
+        height: 420px;
+        overflow-y: auto;
+        padding: 20px;
+        background: #0f172a;
+      }
+
+      .message {
+        margin-bottom: 14px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #1e293b;
+      }
+
+      .meta {
+        font-size: 12px;
+        color: #93c5fd;
+        margin-bottom: 6px;
+      }
+
+      .composer {
+        display: flex;
+        gap: 10px;
+        padding: 16px;
+        background: #111827;
+      }
+
+      input, button {
+        border: none;
+        border-radius: 8px;
+        font-size: 16px;
+      }
+
+      input {
+        flex: 1;
+        padding: 12px 14px;
+        background: #374151;
+        color: white;
+      }
+
+      button {
+        padding: 12px 18px;
+        background: #3b82f6;
+        color: white;
+        cursor: pointer;
+      }
+
+      .name-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 16px 20px;
+        background: #111827;
+        border-bottom: 1px solid #374151;
+      }
+
+      .name-row label {
+        font-size: 14px;
+        color: #d1d5db;
+      }
+
+      .name-row input {
+        max-width: 180px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">Go Chat Server</div>
+      <div class="name-row">
+        <label for="username">Name</label>
+        <input id="username" type="text" value="Guest" maxlength="20" />
+      </div>
+      <div id="messages" class="messages"></div>
+      <div class="composer">
+        <input id="message" type="text" placeholder="Type a message..." maxlength="250" />
+        <button id="send">Send</button>
+      </div>
+    </div>
+
+    <script>
+      const ws = new WebSocket(`ws://${location.host}/ws`);
+      const messagesEl = document.getElementById('messages');
+      const messageInput = document.getElementById('message');
+      const usernameInput = document.getElementById('username');
+      const sendBtn = document.getElementById('send');
+
+      function appendMessage(username, text, time) {
+        const row = document.createElement('div');
+        row.className = 'message';
+        row.innerHTML = `
+          <div class="meta">${username} · ${new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+          <div>${text}</div>
+        `;
+        messagesEl.appendChild(row);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+
+      ws.addEventListener('message', (event) => {
+        const msg = JSON.parse(event.data);
+        appendMessage(msg.username, msg.text, msg.time);
+      });
+
+      function sendMessage() {
+        const text = messageInput.value.trim();
+        const username = usernameInput.value.trim() || 'Guest';
+
+        if (!text) return;
+
+        ws.send(JSON.stringify({ username, text }));
+        messageInput.value = '';
+        messageInput.focus();
+      }
+
+      sendBtn.addEventListener('click', sendMessage);
+      messageInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') sendMessage();
+      });
+
+      appendMessage('System', 'Connected to the chat room.', new Date().toISOString());
+    </script>
+  </body>
+</html>

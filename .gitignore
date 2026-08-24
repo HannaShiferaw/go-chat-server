@@ -1,0 +1,19 @@
+# Go build artifacts
+*.exe
+*.out
+*.test
+/bin/
+
+# Go modules
+go.sum
+vendor/
+
+# Node.js
+node_modules/
+dist/
+npm-debug.log*
+
+# Editor files
+.vscode/
+.DS_Store
+.env.local
