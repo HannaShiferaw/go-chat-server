@@ -1,153 +1,267 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Go Chat Server</title>
-    <style>
-      body {
-        margin: 0;
-        font-family: Arial, sans-serif;
-        background: #111827;
-        color: #f3f4f6;
-      }
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Go Chat Server</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: Inter, system-ui, sans-serif; background: #0f172a; color: #e5eefb; }
+  button, input { font: inherit; }
+  .hidden { display: none !important; }
 
-      .container {
-        max-width: 800px;
-        margin: 40px auto;
-        background: #1f2937;
-        border-radius: 12px;
-        overflow: hidden;
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
-      }
+  /* login screen */
+  .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .login-card { width: 100%; max-width: 360px; background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 28px; }
+  .login-card h1 { margin: 0 0 4px; font-size: 24px; }
+  .login-card p { margin: 0 0 20px; color: #93c5fd; font-size: 14px; }
+  .login-card input { display: block; width: 100%; margin-bottom: 10px; padding: 10px 12px; background: #1f2937; color: #fff; border: 1px solid #374151; border-radius: 8px; }
+  .login-card button { width: 100%; padding: 11px; background: #2563eb; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+  .login-card button:hover { background: #1d4ed8; }
+  .linklike { background: none; border: none; color: #93c5fd; cursor: pointer; padding: 0; margin-top: 12px; font-size: 14px; }
+  .error { color: #fca5a5; font-size: 14px; min-height: 20px; margin: 4px 0 8px; }
 
-      .header {
-        padding: 16px 20px;
-        background: #111827;
-        border-bottom: 1px solid #374151;
-        font-weight: bold;
-      }
+  /* chat screen */
+  .app { display: flex; height: 100vh; }
+  .sidebar { width: 260px; padding: 20px; background: #111827; border-right: 1px solid #1f2937; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .sidebar h2 { margin: 0 0 6px; font-size: 16px; }
+  .sidebar .me { color: #93c5fd; font-size: 14px; margin-bottom: 8px; }
+  .room { display: block; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid #334155; background: #1e293b; color: #fff; border-radius: 8px; cursor: pointer; }
+  .room.active { background: #2563eb; border-color: #2563eb; }
+  .room small { display: block; color: #cbd5e1; font-size: 12px; }
+  .room.active small { color: #dbeafe; }
+  .new-room { display: flex; gap: 6px; margin-top: 8px; }
+  .new-room input { flex: 1; min-width: 0; padding: 8px 10px; background: #1f2937; color: #fff; border: 1px solid #374151; border-radius: 8px; }
+  .new-room button { padding: 8px 10px; background: #2563eb; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+  .logout { margin-top: auto; background: none; border: 1px solid #334155; color: #e5eefb; border-radius: 8px; padding: 8px; cursor: pointer; }
 
-      .messages {
-        height: 420px;
-        overflow-y: auto;
-        padding: 20px;
-        background: #0f172a;
-      }
+  .chat { flex: 1; display: flex; flex-direction: column; background: #111827; min-width: 0; }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-bottom: 1px solid #1f2937; background: #0b1220; }
+  .topbar strong { font-size: 18px; }
+  .status { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: rgba(248,113,113,.12); color: #fca5a5; }
+  .status.online { background: rgba(34,197,94,.12); color: #4ade80; }
+  .messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .message { background: #1f2937; border-radius: 10px; padding: 12px 14px; max-width: 720px; }
+  .message.mine { background: #1e3a8a; align-self: flex-end; }
+  .meta { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: #93c5fd; margin-bottom: 6px; }
+  .composer { display: flex; gap: 10px; padding: 16px 20px; border-top: 1px solid #1f2937; background: #0b1220; }
+  .composer input { flex: 1; padding: 10px 12px; background: #1f2937; color: #fff; border: 1px solid #374151; border-radius: 8px; }
+  .composer button { padding: 10px 16px; background: #2563eb; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
 
-      .message {
-        margin-bottom: 14px;
-        padding: 10px 12px;
-        border-radius: 10px;
-        background: #1e293b;
-      }
+  @media (max-width: 700px) {
+    .app { flex-direction: column; }
+    .sidebar { width: 100%; border-right: none; border-bottom: 1px solid #1f2937; max-height: 38vh; }
+  }
+</style>
+</head>
+<body>
 
-      .meta {
-        font-size: 12px;
-        color: #93c5fd;
-        margin-bottom: 6px;
-      }
+<div id="loginScreen" class="login-wrap">
+  <div class="login-card">
+    <h1>Go Chat</h1>
+    <p id="loginSubtitle">Log in to join the chat.</p>
+    <input id="username" placeholder="Username" autocomplete="username" />
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password" />
+    <div id="loginError" class="error"></div>
+    <button id="loginBtn">Log in</button>
+    <button id="toggleMode" class="linklike">No account yet? Register instead</button>
+  </div>
+</div>
 
-      .composer {
-        display: flex;
-        gap: 10px;
-        padding: 16px;
-        background: #111827;
-      }
-
-      input, button {
-        border: none;
-        border-radius: 8px;
-        font-size: 16px;
-      }
-
-      input {
-        flex: 1;
-        padding: 12px 14px;
-        background: #374151;
-        color: white;
-      }
-
-      button {
-        padding: 12px 18px;
-        background: #3b82f6;
-        color: white;
-        cursor: pointer;
-      }
-
-      .name-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 16px 20px;
-        background: #111827;
-        border-bottom: 1px solid #374151;
-      }
-
-      .name-row label {
-        font-size: 14px;
-        color: #d1d5db;
-      }
-
-      .name-row input {
-        max-width: 180px;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="container">
-      <div class="header">Go Chat Server</div>
-      <div class="name-row">
-        <label for="username">Name</label>
-        <input id="username" type="text" value="Guest" maxlength="20" />
-      </div>
-      <div id="messages" class="messages"></div>
-      <div class="composer">
-        <input id="message" type="text" placeholder="Type a message..." maxlength="250" />
-        <button id="send">Send</button>
-      </div>
+<div id="chatScreen" class="app hidden">
+  <aside class="sidebar">
+    <h2>Rooms</h2>
+    <div class="me" id="meLine"></div>
+    <div id="roomList"></div>
+    <div class="new-room">
+      <input id="newRoomName" placeholder="New room name" />
+      <button id="createRoomBtn">Add</button>
     </div>
+    <button id="logoutBtn" class="logout">Log out</button>
+  </aside>
+  <main class="chat">
+    <header class="topbar">
+      <strong id="roomTitle">General</strong>
+      <span id="liveStatus" class="status">Offline</span>
+    </header>
+    <div id="messages" class="messages"></div>
+    <div class="composer">
+      <input id="draft" placeholder="Type your message" />
+      <button id="sendBtn">Send</button>
+    </div>
+  </main>
+</div>
 
-    <script>
-      const ws = new WebSocket(`ws://${location.host}/ws`);
-      const messagesEl = document.getElementById('messages');
-      const messageInput = document.getElementById('message');
-      const usernameInput = document.getElementById('username');
-      const sendBtn = document.getElementById('send');
+<script>
+  let token = localStorage.getItem('chat_token') || '';
+  let username = localStorage.getItem('chat_username') || '';
+  let rooms = [];
+  let roomCode = 'GENERAL';
+  let mode = 'login';
+  let eventSource = null;
 
-      function appendMessage(username, text, time) {
-        const row = document.createElement('div');
-        row.className = 'message';
-        row.innerHTML = `
-          <div class="meta">${username} · ${new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
-          <div>${text}</div>
-        `;
-        messagesEl.appendChild(row);
-        messagesEl.scrollTop = messagesEl.scrollHeight;
-      }
+  const $ = (id) => document.getElementById(id);
 
-      ws.addEventListener('message', (event) => {
-        const msg = JSON.parse(event.data);
-        appendMessage(msg.username, msg.text, msg.time);
+  async function api(path, options) {
+    const res = await fetch(path, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', 'Authorization': token ? 'Bearer ' + token : '', ...(options && options.headers) },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('Request failed: ' + res.status));
+    return data;
+  }
+
+  function showLogin() {
+    $('loginScreen').classList.remove('hidden');
+    $('chatScreen').classList.add('hidden');
+    if (eventSource) { eventSource.close(); eventSource = null; }
+  }
+
+  function showChat() {
+    $('loginScreen').classList.add('hidden');
+    $('chatScreen').classList.remove('hidden');
+    $('meLine').textContent = 'Logged in as ' + username;
+    loadRooms();
+  }
+
+  async function loadRooms() {
+    try {
+      rooms = await api('/api/rooms');
+    } catch (e) {
+      if (String(e.message).includes('log in')) { showLogin(); return; }
+      rooms = [];
+    }
+    if (!rooms.some((r) => r.code === roomCode)) roomCode = rooms.length ? rooms[0].code : 'GENERAL';
+    const list = $('roomList');
+    list.innerHTML = '';
+    rooms.forEach((room) => {
+      const btn = document.createElement('button');
+      btn.className = 'room' + (room.code === roomCode ? ' active' : '');
+      btn.innerHTML = '';
+      const name = document.createElement('span');
+      name.textContent = room.name;
+      const code = document.createElement('small');
+      code.textContent = room.code;
+      btn.appendChild(name);
+      btn.appendChild(code);
+      btn.onclick = () => { roomCode = room.code; loadRooms(); };
+      list.appendChild(btn);
+    });
+    $('roomTitle').textContent = (rooms.find((r) => r.code === roomCode) || {}).name || roomCode;
+    loadMessages();
+    connectLive();
+  }
+
+  function addMessage(msg) {
+    const box = $('messages');
+    const el = document.createElement('div');
+    el.className = 'message' + (msg.username === username ? ' mine' : '');
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const user = document.createElement('span');
+    user.textContent = msg.username;
+    const time = document.createElement('span');
+    time.textContent = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    meta.appendChild(user);
+    meta.appendChild(time);
+    const body = document.createElement('div');
+    body.textContent = msg.content;
+    el.appendChild(meta);
+    el.appendChild(body);
+    box.appendChild(el);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function loadMessages() {
+    $('messages').innerHTML = '';
+    try {
+      const msgs = await api('/api/rooms/' + encodeURIComponent(roomCode) + '/messages');
+      msgs.forEach(addMessage);
+    } catch (e) {
+      // room list will show the problem; keep the screen usable
+    }
+  }
+
+  function connectLive() {
+    if (eventSource) eventSource.close();
+    const url = '/api/events?room=' + encodeURIComponent(roomCode) + '&token=' + encodeURIComponent(token);
+    eventSource = new EventSource(url);
+    eventSource.onopen = () => { $('liveStatus').textContent = 'Live'; $('liveStatus').classList.add('online'); };
+    eventSource.onerror = () => { $('liveStatus').textContent = 'Offline'; $('liveStatus').classList.remove('online'); };
+    eventSource.onmessage = (event) => {
+      try { addMessage(JSON.parse(event.data)); } catch (e) { /* ignore a bad live message */ }
+    };
+  }
+
+  async function sendMessage() {
+    const draft = $('draft');
+    const text = draft.value.trim();
+    if (!text) return;
+    draft.value = '';
+    try {
+      await api('/api/rooms/' + encodeURIComponent(roomCode) + '/messages', {
+        method: 'POST',
+        body: JSON.stringify({ content: text }),
       });
+    } catch (e) {
+      alert(e.message);
+    }
+  }
 
-      function sendMessage() {
-        const text = messageInput.value.trim();
-        const username = usernameInput.value.trim() || 'Guest';
-
-        if (!text) return;
-
-        ws.send(JSON.stringify({ username, text }));
-        messageInput.value = '';
-        messageInput.focus();
+  $('loginBtn').onclick = async () => {
+    const name = $('username').value.trim();
+    const pass = $('password').value;
+    $('loginError').textContent = '';
+    if (!name || !pass) { $('loginError').textContent = 'Type a username and a password.'; return; }
+    try {
+      if (mode === 'register') {
+        await api('/api/register', { method: 'POST', body: JSON.stringify({ username: name, password: pass }) });
       }
+      const data = await api('/api/login', { method: 'POST', body: JSON.stringify({ username: name, password: pass }) });
+      token = data.token;
+      username = name;
+      localStorage.setItem('chat_token', token);
+      localStorage.setItem('chat_username', username);
+      showChat();
+    } catch (e) {
+      $('loginError').textContent = e.message;
+    }
+  };
 
-      sendBtn.addEventListener('click', sendMessage);
-      messageInput.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') sendMessage();
-      });
+  $('toggleMode').onclick = () => {
+    mode = mode === 'login' ? 'register' : 'login';
+    $('loginBtn').textContent = mode === 'login' ? 'Log in' : 'Register';
+    $('loginSubtitle').textContent = mode === 'login' ? 'Log in to join the chat.' : 'Make an account to join the chat.';
+    $('toggleMode').textContent = mode === 'login' ? 'No account yet? Register instead' : 'Already have an account? Log in instead';
+  };
 
-      appendMessage('System', 'Connected to the chat room.', new Date().toISOString());
-    </script>
-  </body>
+  $('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn').click(); });
+  $('sendBtn').onclick = sendMessage;
+  $('draft').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMessage(); });
+
+  $('createRoomBtn').onclick = async () => {
+    const name = $('newRoomName').value.trim();
+    if (!name) return;
+    $('newRoomName').value = '';
+    try {
+      const room = await api('/api/rooms', { method: 'POST', body: JSON.stringify({ name }) });
+      roomCode = room.code;
+      loadRooms();
+    } catch (e) {
+      alert(e.message);
+    }
+  };
+
+  $('logoutBtn').onclick = async () => {
+    try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch (e) { /* log out anyway */ }
+    token = ''; username = '';
+    localStorage.removeItem('chat_token');
+    localStorage.removeItem('chat_username');
+    showLogin();
+  };
+
+  if (token && username) showChat(); else showLogin();
+</script>
+</body>
 </html>
