@@ -1,19 +1,7 @@
-# Go build artifacts
+chat.json
+chat.json.tmp
+go-chat-server
+go-chat-server.exe
 *.exe
 *.out
 *.test
-/bin/
-
-# Go modules
-go.sum
-vendor/
-
-# Node.js
-node_modules/
-dist/
-npm-debug.log*
-
-# Editor files
-.vscode/
-.DS_Store
-.env.local
